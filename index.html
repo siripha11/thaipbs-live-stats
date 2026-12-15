@@ -1,0 +1,1401 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>สถิติชมสด อภิปรายไม่ไว้วางใจ</title>
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@300;400;500;600;700&family=Kanit:wght@300;400;500;600;700;800&family=Prompt:wght@300;400;500;600;700;800&family=Sarabun:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <!-- SheetJS -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <style>
+    :root {
+      --font-family: 'Prompt', sans-serif;
+      --bg-page: #E9EEF5;
+      --bg-card: #FFFFFF;
+      --color-primary: #2563EB;
+      --color-dark: #0F172A;
+      --color-accent: #F59E0B;
+      --color-text: #0F172A;
+
+      /* ขนาดตัวอักษร */
+      --size-title: 42px;
+      --size-subtitle: 16px;
+      --size-kpi: 26px;
+      --size-table-header: 13px;
+      --size-table-num: 14px;
+      --size-takeaway: 15px;
+
+      /* ขนาดและสัดส่วนบล็อก */
+      --container-max-w: 1024px;
+      --card-radius: 16px;
+      --pill-radius: 9999px;
+      --row-pad-y: 10px;
+      --section-gap: 24px;
+    }
+
+    body {
+      font-family: var(--font-family);
+      background-color: var(--bg-page);
+      color: var(--color-text);
+      transition: background-color 0.2s ease;
+    }
+
+    .dynamic-container {
+      max-width: var(--container-max-w) !important;
+      transition: max-width 0.2s ease;
+    }
+    .dynamic-stack {
+      display: flex;
+      flex-direction: column;
+      gap: var(--section-gap);
+    }
+    .dynamic-card {
+      background-color: var(--bg-card) !important;
+      border-radius: var(--card-radius) !important;
+    }
+    .dynamic-pill {
+      border-radius: var(--pill-radius) !important;
+      padding-top: var(--row-pad-y) !important;
+      padding-bottom: var(--row-pad-y) !important;
+    }
+    .dynamic-title {
+      font-size: clamp(24px, 5vw, var(--size-title)) !important;
+      line-height: 1.2;
+    }
+    .dynamic-subtitle {
+      font-size: var(--size-subtitle) !important;
+    }
+    .dynamic-kpi-num {
+      font-size: var(--size-kpi) !important;
+      line-height: 1.15;
+    }
+    .dynamic-th {
+      font-size: var(--size-table-header) !important;
+    }
+    .dynamic-td {
+      font-size: var(--size-table-num) !important;
+    }
+    .dynamic-takeaway-text {
+      font-size: var(--size-takeaway) !important;
+    }
+
+    .theme-primary-bg { background-color: var(--color-primary) !important; }
+    .theme-dark-bg { background-color: var(--color-dark) !important; }
+    .theme-takeaway-bg {
+      background: linear-gradient(135deg, var(--color-dark) 0%, var(--color-primary) 100%) !important;
+      border-radius: var(--card-radius) !important;
+    }
+
+    .parliament-bg {
+      position: relative;
+      background-color: rgba(255, 255, 255, 0.45);
+      background-size: cover;
+      background-position: center;
+    }
+    .parliament-default-pattern {
+      background-image: 
+        radial-gradient(circle at 50% 120%, rgba(37, 99, 235, 0.14) 0%, transparent 60%),
+        repeating-radial-gradient(circle at 50% 140%, transparent 0, transparent 28px, rgba(15, 23, 42, 0.04) 29px, rgba(15, 23, 42, 0.04) 30px);
+    }
+    .pill-shadow { box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05); }
+
+    /* ไฮไลต์เมื่ออยู่ในโหมดแก้ไขข้อความ */
+    .admin-editable-active [contenteditable="true"] {
+      outline: 1px dashed rgba(37, 99, 235, 0.45);
+      border-radius: 6px;
+      padding: 0 4px;
+      cursor: text;
+    }
+    .admin-editable-active [contenteditable="true"]:focus {
+      outline: 2px solid var(--color-primary);
+      background-color: rgba(255, 255, 255, 0.95);
+      color: #0F172A;
+    }
+  </style>
+</head>
+<body class="min-h-screen pb-20">
+
+  <!-- Loading Indicator -->
+  <div id="syncBanner" class="hidden bg-slate-900 text-white text-xs text-center py-1.5 font-medium">
+    กำลังโหลดการตั้งค่าและข้อมูลล่าสุด...
+  </div>
+
+  <!-- Hero Header -->
+  <header id="secHero" class="parliament-bg parliament-default-pattern border-b border-slate-300/70 pt-8 pb-7 px-4">
+    <div id="heroOverlay" class="hidden absolute inset-0 bg-white/80 backdrop-blur-[1px]"></div>
+    <div class="relative z-10 dynamic-container mx-auto text-center">
+      <div id="badgeLive" contenteditable="false"
+           class="inline-flex items-center gap-2 theme-dark-bg text-white text-xs font-medium px-3.5 py-1 rounded-full mb-3 shadow-sm">
+        <span class="w-2 h-2 rounded-full bg-red-500 animate-pulse"></span>
+        <span>LIVE BROADCAST ANALYTICS</span>
+      </div>
+      <h1 id="pageTitle" contenteditable="false"
+          class="dynamic-title font-extrabold tracking-tight mb-2">
+        สถิติชมสด อภิปรายไม่ไว้วางใจ
+      </h1>
+      <p id="pageSubtitle" contenteditable="false"
+         class="dynamic-subtitle opacity-80 font-medium">
+        รับสัญญาณจากทีวีรัฐสภา | วันที่ 7 - 11 ธันวาคม 2569
+      </p>
+    </div>
+  </header>
+
+  <main class="dynamic-container mx-auto px-4 mt-6 dynamic-stack">
+
+    <!-- ==================== ADMIN STUDIO PANEL ==================== -->
+    <section id="adminToolbar" class="hidden bg-white rounded-2xl p-4 md:p-5 shadow-xl border-2 border-blue-600/40 space-y-4">
+      <!-- Top Bar -->
+      <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200">
+        <div class="flex items-center gap-2">
+          <span class="bg-blue-600 text-white text-[11px] font-bold px-2.5 py-0.5 rounded-full">ADMIN STUDIO</span>
+          <span class="text-xs font-semibold text-slate-700">คลิกแก้ข้อความบนหน้าเว็บได้ทุกจุด หรือปรับแต่งจากแท็บด้านล่าง</span>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="btnSaveCloud" onclick="saveToCloud()" class="inline-flex items-center gap-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold px-4 py-2 rounded-xl transition shadow">
+            <span>บันทึกขึ้น Google Sheets (อัปเดตทุกคน)</span>
+          </button>
+          <button onclick="downloadStandaloneHTML()" class="inline-flex items-center gap-1.5 bg-slate-800 hover:bg-slate-900 text-white text-xs font-medium px-3 py-2 rounded-xl transition">
+            <span>ดาวน์โหลดเป็นไฟล์ HTML</span>
+          </button>
+          <button onclick="logoutAdmin()" class="text-xs text-rose-600 hover:underline px-2 py-1 font-medium">ออกจากโหมดผู้สร้าง</button>
+        </div>
+      </div>
+
+      <!-- Admin Tabs Navigation -->
+      <div class="flex flex-wrap gap-1.5 bg-slate-100 p-1 rounded-xl">
+        <button onclick="switchAdminTab('tabData')" id="btnTabData" class="admin-tab-btn bg-white text-blue-700 shadow-sm px-3 py-1.5 rounded-lg text-xs font-bold">1. ข้อมูลตาราง & ชื่อช่องทาง</button>
+        <button onclick="switchAdminTab('tabColors')" id="btnTabColors" class="admin-tab-btn text-slate-600 hover:text-slate-900 px-3 py-1.5 rounded-lg text-xs font-semibold">2. สี & ฟอนต์</button>
+        <button onclick="switchAdminTab('tabSize')" id="btnTabSize" class="admin-tab-btn text-slate-600 hover:text-slate-900 px-3 py-1.5 rounded-lg text-xs font-semibold">3. ขนาดข้อความ & บล็อก</button>
+        <button onclick="switchAdminTab('tabMedia')" id="btnTabMedia" class="admin-tab-btn text-slate-600 hover:text-slate-900 px-3 py-1.5 rounded-lg text-xs font-semibold">4. รูปภาพ & โลโก้</button>
+        <button onclick="switchAdminTab('tabLayout')" id="btnTabLayout" class="admin-tab-btn text-slate-600 hover:text-slate-900 px-3 py-1.5 rounded-lg text-xs font-semibold">5. เปิด/ปิด บล็อกแสดงผล</button>
+      </div>
+
+      <!-- TAB 1: ข้อมูลตาราง & ชื่อช่องทาง -->
+      <div id="tabData" class="admin-tab-content space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <label class="cursor-pointer inline-flex items-center gap-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium px-3.5 py-2 rounded-xl">
+              <span>อัปโหลด CSV / Excel</span>
+              <input type="file" id="fileInput" accept=".csv,.xlsx,.xls" class="hidden" />
+            </label>
+            <button onclick="downloadTemplate()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium px-3 py-2 rounded-xl">โหลด Template CSV</button>
+            <button onclick="exportCSV()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium px-3 py-2 rounded-xl">Export CSV</button>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="toggleEditMode()" class="bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 text-xs font-bold px-3.5 py-2 rounded-xl">
+              <span id="editBtnText">แก้ไขตัวเลขในตาราง: ปิด</span>
+            </button>
+            <button onclick="resetAll()" class="bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-medium px-3 py-2 rounded-xl">รีเซ็ตทั้งหมด</button>
+          </div>
+        </div>
+
+        <!-- แก้ชื่อหัวคอลัมน์ช่องทาง -->
+        <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 grid grid-cols-1 sm:grid-cols-4 gap-2 text-xs">
+          <div>
+            <label class="block text-[11px] text-slate-500 mb-1">ชื่อกลุ่มแพลตฟอร์มซ้าย</label>
+            <input type="text" id="inpGroupLeft" onchange="updateLabel('groupLeft', this.value)" class="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 font-medium" />
+          </div>
+          <div>
+            <label class="block text-[11px] text-slate-500 mb-1">ชื่อช่องทางที่ 1</label>
+            <input type="text" id="inpCh1" onchange="updateLabel('ch1', this.value)" class="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 font-medium" />
+          </div>
+          <div>
+            <label class="block text-[11px] text-slate-500 mb-1">ชื่อช่องทางที่ 2</label>
+            <input type="text" id="inpCh2" onchange="updateLabel('ch2', this.value)" class="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 font-medium" />
+          </div>
+          <div>
+            <label class="block text-[11px] text-slate-500 mb-1">ชื่อช่องทางที่ 3</label>
+            <input type="text" id="inpCh3" onchange="updateLabel('ch3', this.value)" class="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 font-medium" />
+          </div>
+        </div>
+
+        <!-- เพิ่มแถวข้อมูลใหม่ -->
+        <div id="addRowBar" class="hidden bg-amber-50/70 p-3 rounded-xl border border-amber-200 flex flex-wrap items-center gap-2 text-xs">
+          <span class="font-bold text-amber-900">+ เพิ่มแถวใหม่:</span>
+          <input type="text" id="newDate" placeholder="วันที่ (เช่น 12 ธ.ค. 69)" class="bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 w-32" />
+          <input type="text" id="newSlot" placeholder="ช่วงเวลา (เช่น 8:00 - 15:00 น.)" class="bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 w-44" />
+          <input type="number" id="newFbMain" placeholder="ช่องทาง 1" class="bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 w-24" />
+          <input type="number" id="newFbNews" placeholder="ช่องทาง 2" class="bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 w-24" />
+          <input type="number" id="newYtMain" placeholder="ช่องทาง 3" class="bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 w-24" />
+          <button onclick="addNewRow()" class="theme-primary-bg text-white font-bold px-3.5 py-1.5 rounded-lg">เพิ่มรายการ</button>
+        </div>
+      </div>
+
+      <!-- TAB 2: สี & ฟอนต์ -->
+      <div id="tabColors" class="admin-tab-content hidden space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-1.5 text-xs">
+            <span class="text-slate-500 font-medium">ชุดสีสำเร็จรูป:</span>
+            <button onclick="applyPresetTheme('#E9EEF5', '#FFFFFF', '#2563EB', '#0F172A', '#0F172A')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 font-medium">รัฐสภา (น้ำเงิน-กรมท่า)</button>
+            <button onclick="applyPresetTheme('#FFF7ED', '#FFFFFF', '#EA580C', '#1C1917', '#1C1917')" class="px-2.5 py-1 rounded-lg bg-orange-50 hover:bg-orange-100 text-orange-900 font-medium">Thai PBS (ส้ม-ดำ)</button>
+            <button onclick="applyPresetTheme('#0F172A', '#1E293B', '#3B82F6', '#020617', '#F8FAFC')" class="px-2.5 py-1 rounded-lg bg-slate-900 text-white font-medium">Dark Mode (โหมดมืด)</button>
+            <button onclick="applyPresetTheme('#F0FDFA', '#FFFFFF', '#0D9488', '#134E4A', '#134E4A')" class="px-2.5 py-1 rounded-lg bg-teal-50 text-teal-900 font-medium">Teal Modern</button>
+          </div>
+          <div class="flex items-center gap-2 text-xs">
+            <span class="font-semibold text-slate-700">ฟอนต์หลัก:</span>
+            <select id="selectFont" onchange="updateStyleProp('fontFamily', this.value)" class="border border-slate-300 rounded-lg px-2.5 py-1 bg-white">
+              <option value="'Prompt', sans-serif">Prompt (ทันสมัย)</option>
+              <option value="'Sarabun', sans-serif">Sarabun (ทางการ/ราชการ)</option>
+              <option value="'IBM Plex Sans Thai', sans-serif">IBM Plex Sans Thai (องค์กร)</option>
+              <option value="'Kanit', sans-serif">Kanit (หัวข้อเด่น)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5 text-xs">
+          <label class="flex items-center gap-2 bg-slate-50 p-2 rounded-xl border border-slate-200 cursor-pointer">
+            <input type="color" id="pickerBgPage" onchange="updateStyleProp('bgPage', this.value)" class="w-7 h-7 rounded cursor-pointer border-0" />
+            <span>พื้นหลังหน้าเว็บ</span>
+          </label>
+          <label class="flex items-center gap-2 bg-slate-50 p-2 rounded-xl border border-slate-200 cursor-pointer">
+            <input type="color" id="pickerBgCard" onchange="updateStyleProp('bgCard', this.value)" class="w-7 h-7 rounded cursor-pointer border-0" />
+            <span>พื้นหลังการ์ด/ช่อง</span>
+          </label>
+          <label class="flex items-center gap-2 bg-slate-50 p-2 rounded-xl border border-slate-200 cursor-pointer">
+            <input type="color" id="pickerPrimary" onchange="updateStyleProp('primary', this.value)" class="w-7 h-7 rounded cursor-pointer border-0" />
+            <span>สีหลัก (หัวตาราง)</span>
+          </label>
+          <label class="flex items-center gap-2 bg-slate-50 p-2 rounded-xl border border-slate-200 cursor-pointer">
+            <input type="color" id="pickerDark" onchange="updateStyleProp('dark', this.value)" class="w-7 h-7 rounded cursor-pointer border-0" />
+            <span>สีเข้ม (ป้ายวันที่)</span>
+          </label>
+          <label class="flex items-center gap-2 bg-slate-50 p-2 rounded-xl border border-slate-200 cursor-pointer">
+            <input type="color" id="pickerText" onchange="updateStyleProp('textColor', this.value)" class="w-7 h-7 rounded cursor-pointer border-0" />
+            <span>สีตัวอักษรหลัก</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- TAB 3: ขนาดข้อความ & บล็อก -->
+      <div id="tabSize" class="admin-tab-content hidden space-y-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
+          <!-- ขนาดตัวอักษร -->
+          <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-2">
+            <div class="flex justify-between font-semibold"><span>ขนาดหัวข้อหลัก (Title)</span><span id="valSizeTitle" class="text-blue-600">42px</span></div>
+            <input type="range" id="rangeSizeTitle" min="24" max="68" value="42" oninput="updateSizeProp('sizeTitle', this.value, 'px', 'valSizeTitle')" class="w-full accent-blue-600" />
+          </div>
+          <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-2">
+            <div class="flex justify-between font-semibold"><span>ขนาดคำอธิบายรอง (Subtitle)</span><span id="valSizeSubtitle" class="text-blue-600">16px</span></div>
+            <input type="range" id="rangeSizeSubtitle" min="12" max="28" value="16" oninput="updateSizeProp('sizeSubtitle', this.value, 'px', 'valSizeSubtitle')" class="w-full accent-blue-600" />
+          </div>
+          <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-2">
+            <div class="flex justify-between font-semibold"><span>ขนาดตัวเลข KPI Card</span><span id="valSizeKpi" class="text-blue-600">26px</span></div>
+            <input type="range" id="rangeSizeKpi" min="18" max="42" value="26" oninput="updateSizeProp('sizeKpi', this.value, 'px', 'valSizeKpi')" class="w-full accent-blue-600" />
+          </div>
+          <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-2">
+            <div class="flex justify-between font-semibold"><span>ขนาดตัวเลขในตาราง</span><span id="valSizeTable" class="text-blue-600">14px</span></div>
+            <input type="range" id="rangeSizeTable" min="11" max="22" value="14" oninput="updateSizeProp('sizeTableNum', this.value, 'px', 'valSizeTable')" class="w-full accent-blue-600" />
+          </div>
+          <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-2">
+            <div class="flex justify-between font-semibold"><span>ขนาดข้อความ Key Takeaway</span><span id="valSizeTakeaway" class="text-blue-600">15px</span></div>
+            <input type="range" id="rangeSizeTakeaway" min="12" max="24" value="15" oninput="updateSizeProp('sizeTakeaway', this.value, 'px', 'valSizeTakeaway')" class="w-full accent-blue-600" />
+          </div>
+
+          <!-- ขนาดบล็อกและสัดส่วน -->
+          <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-2">
+            <div class="flex justify-between font-semibold"><span>ความกว้างรวมหน้าเว็บ</span><span id="valContainerW" class="text-blue-600">1024px</span></div>
+            <input type="range" id="rangeContainerW" min="720" max="1440" step="16" value="1024" oninput="updateSizeProp('containerMaxW', this.value, 'px', 'valContainerW')" class="w-full accent-blue-600" />
+          </div>
+          <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-2">
+            <div class="flex justify-between font-semibold"><span>ความสูงแถวในตาราง</span><span id="valRowPad" class="text-blue-600">10px</span></div>
+            <input type="range" id="rangeRowPad" min="4" max="22" value="10" oninput="updateSizeProp('rowPadY', this.value, 'px', 'valRowPad')" class="w-full accent-blue-600" />
+          </div>
+          <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-2">
+            <div class="flex justify-between font-semibold"><span>ความโค้งมนของการ์ด</span><span id="valCardRadius" class="text-blue-600">16px</span></div>
+            <input type="range" id="rangeCardRadius" min="0" max="36" value="16" oninput="updateSizeProp('cardRadius', this.value, 'px', 'valCardRadius')" class="w-full accent-blue-600" />
+          </div>
+          <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-2">
+            <div class="flex justify-between font-semibold"><span>รูปทรงช่องตาราง (เหลี่ยม-มน)</span><span id="valPillRadius" class="text-blue-600">99px</span></div>
+            <input type="range" id="rangePillRadius" min="4" max="50" value="50" oninput="updateSizeProp('pillRadius', this.value, 'px', 'valPillRadius')" class="w-full accent-blue-600" />
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 4: รูปภาพ & โลโก้ -->
+      <div id="tabMedia" class="admin-tab-content hidden space-y-3 text-xs">
+        <div class="flex items-center justify-between">
+          <span class="text-slate-600">ใส่ลิงก์ URL รูปภาพ หรืออัปโหลดไฟล์รูปจากเครื่องได้ทันที</span>
+          <button onclick="clearImagesOnly()" class="text-rose-600 hover:underline font-medium">ลบรูปภาพทั้งหมด</button>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-1.5">
+            <label class="font-bold text-slate-700">1. รูปพื้นหลังส่วนหัว (Hero Banner)</label>
+            <div class="flex gap-2">
+              <input type="text" id="urlHeroBg" placeholder="วางลิงก์รูปภาพ URL..." onchange="updateImageUrl('heroBg', this.value)" class="flex-1 bg-white border border-slate-300 rounded-lg px-2.5 py-1.5" />
+              <label class="cursor-pointer bg-blue-600 text-white px-3 py-1.5 rounded-lg font-medium shrink-0">อัปโหลด<input type="file" accept="image/*" onchange="handleFileImage(event, 'heroBg')" class="hidden" /></label>
+            </div>
+          </div>
+          <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-1.5">
+            <label class="font-bold text-slate-700">2. รูปประกอบมุมขวาล่าง (ข้าง Key Takeaway)</label>
+            <div class="flex gap-2">
+              <input type="text" id="urlMascotImg" placeholder="วางลิงก์รูปภาพ URL..." onchange="updateImageUrl('mascotImg', this.value)" class="flex-1 bg-white border border-slate-300 rounded-lg px-2.5 py-1.5" />
+              <label class="cursor-pointer bg-blue-600 text-white px-3 py-1.5 rounded-lg font-medium shrink-0">อัปโหลด<input type="file" accept="image/*" onchange="handleFileImage(event, 'mascotImg')" class="hidden" /></label>
+            </div>
+          </div>
+          <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-1.5">
+            <label class="font-bold text-slate-700">3. โลโก้ช่องทางหลัก (Thai PBS)</label>
+            <div class="flex gap-2">
+              <input type="text" id="urlLogoMain" placeholder="วางลิงก์โลโก้ URL..." onchange="updateImageUrl('logoMain', this.value)" class="flex-1 bg-white border border-slate-300 rounded-lg px-2.5 py-1.5" />
+              <label class="cursor-pointer bg-blue-600 text-white px-3 py-1.5 rounded-lg font-medium shrink-0">อัปโหลด<input type="file" accept="image/*" onchange="handleFileImage(event, 'logoMain')" class="hidden" /></label>
+            </div>
+          </div>
+          <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-1.5">
+            <label class="font-bold text-slate-700">4. โลโก้ช่องทางข่าว (Thai PBS News)</label>
+            <div class="flex gap-2">
+              <input type="text" id="urlLogoNews" placeholder="วางลิงก์โลโก้ URL..." onchange="updateImageUrl('logoNews', this.value)" class="flex-1 bg-white border border-slate-300 rounded-lg px-2.5 py-1.5" />
+              <label class="cursor-pointer bg-blue-600 text-white px-3 py-1.5 rounded-lg font-medium shrink-0">อัปโหลด<input type="file" accept="image/*" onchange="handleFileImage(event, 'logoNews')" class="hidden" /></label>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 5: เปิด/ปิด บล็อกแสดงผล -->
+      <div id="tabLayout" class="admin-tab-content hidden text-xs">
+        <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2.5">
+          <label class="flex items-center gap-2 bg-slate-50 p-2.5 rounded-xl border border-slate-200 cursor-pointer">
+            <input type="checkbox" id="chkSecHero" checked onchange="toggleSectionVis('showHero', this.checked)" class="rounded text-blue-600" />
+            <span class="font-medium">ส่วนหัวแบนเนอร์</span>
+          </label>
+          <label class="flex items-center gap-2 bg-slate-50 p-2.5 rounded-xl border border-slate-200 cursor-pointer">
+            <input type="checkbox" id="chkSecKpi" checked onchange="toggleSectionVis('showKpi', this.checked)" class="rounded text-blue-600" />
+            <span class="font-medium">การ์ดสรุป KPI</span>
+          </label>
+          <label class="flex items-center gap-2 bg-slate-50 p-2.5 rounded-xl border border-slate-200 cursor-pointer">
+            <input type="checkbox" id="chkSecFilter" checked onchange="toggleSectionVis('showFilter', this.checked)" class="rounded text-blue-600" />
+            <span class="font-medium">แถบตัวกรองวัน</span>
+          </label>
+          <label class="flex items-center gap-2 bg-slate-50 p-2.5 rounded-xl border border-slate-200 cursor-pointer">
+            <input type="checkbox" id="chkSecSummaryRows" checked onchange="toggleSectionVis('showSummaryRows', this.checked)" class="rounded text-blue-600" />
+            <span class="font-medium">แถว Total & AVG</span>
+          </label>
+          <label class="flex items-center gap-2 bg-slate-50 p-2.5 rounded-xl border border-slate-200 cursor-pointer">
+            <input type="checkbox" id="chkSecTakeaway" checked onchange="toggleSectionVis('showTakeaway', this.checked)" class="rounded text-blue-600" />
+            <span class="font-medium">กล่อง Key Takeaway</span>
+          </label>
+        </div>
+      </div>
+    </section>
+
+    <!-- KPI Summary Cards -->
+    <section id="secKpi" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
+      <div class="theme-dark-bg text-white dynamic-card p-4 shadow-sm flex flex-col justify-between">
+        <span id="lblKpiTotal" contenteditable="false" class="text-xs text-slate-300 font-medium">Total View รวมทุกช่องทาง</span>
+        <div id="kpiGrandTotal" class="dynamic-kpi-num font-extrabold mt-1 text-white">352,748</div>
+        <span id="kpiFilterBadge" class="text-[11px] text-blue-300 mt-1">ข้อมูลทั้งหมด</span>
+      </div>
+
+      <div class="dynamic-card p-4 shadow-sm border border-slate-200/70">
+        <div class="flex items-center justify-between">
+          <span id="lblKpiCh1" class="text-xs opacity-70 font-medium">FB Thai PBS</span>
+          <span class="w-2.5 h-2.5 rounded-full bg-orange-500"></span>
+        </div>
+        <div id="kpiFbMain" class="dynamic-kpi-num font-bold mt-1">135,692</div>
+        <div id="kpiFbMainAvg" class="text-xs opacity-70 mt-1">AVG: 10,438 / ช่วง</div>
+      </div>
+
+      <div class="dynamic-card p-4 shadow-sm border border-slate-200/70">
+        <div class="flex items-center justify-between">
+          <span id="lblKpiCh2" class="text-xs opacity-70 font-medium">FB Thai PBS News</span>
+          <span class="w-2.5 h-2.5 rounded-full bg-blue-600"></span>
+        </div>
+        <div id="kpiFbNews" class="dynamic-kpi-num font-bold mt-1">150,369</div>
+        <div id="kpiFbNewsAvg" class="text-xs opacity-70 mt-1">AVG: 12,531 / ช่วง</div>
+      </div>
+
+      <div class="dynamic-card p-4 shadow-sm border border-slate-200/70">
+        <div class="flex items-center justify-between">
+          <span id="lblKpiCh3" class="text-xs opacity-70 font-medium">YouTube Thai PBS</span>
+          <span class="w-2.5 h-2.5 rounded-full bg-red-600"></span>
+        </div>
+        <div id="kpiYtMain" class="dynamic-kpi-num font-bold mt-1">66,687</div>
+        <div id="kpiYtMainAvg" class="text-xs opacity-70 mt-1">AVG: 5,557 / ช่วง</div>
+      </div>
+
+      <div class="theme-primary-bg text-white dynamic-card p-4 shadow-sm">
+        <span id="lblKpiPeak" contenteditable="false" class="text-xs text-white/80 font-medium">Peak View สูงสุด</span>
+        <div id="kpiPeakVal" class="dynamic-kpi-num font-extrabold mt-1">40,833</div>
+        <div id="kpiPeakInfo" class="text-[11px] text-white/90 mt-1 leading-tight">7 ธ.ค. 69 | FB Thai PBS News</div>
+      </div>
+    </section>
+
+    <!-- Filter & View Switcher -->
+    <section id="secFilter" class="flex flex-wrap items-center justify-between gap-3">
+      <div id="dayFilterContainer" class="flex flex-wrap items-center gap-1.5"></div>
+
+      <div class="flex items-center gap-2">
+        <button onclick="copySummary()" class="dynamic-card hover:opacity-90 border border-slate-200 px-3 py-1.5 text-xs font-medium shadow-sm transition">
+          คัดลอกสรุป
+        </button>
+        <div class="inline-flex dynamic-card p-1 border border-slate-200 shadow-sm">
+          <button id="btnViewTable" onclick="switchView('table')" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold theme-primary-bg text-white transition">
+            ตารางแบบ Poster
+          </button>
+          <button id="btnViewChart" onclick="switchView('chart')" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold opacity-75 hover:opacity-100 transition">
+            กราฟวิเคราะห์
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Poster Table View -->
+    <section id="tableView" class="overflow-x-auto pb-2">
+      <div class="min-w-[780px] space-y-2.5">
+        <!-- Table Headers -->
+        <div class="grid grid-cols-12 gap-2.5 items-end px-1">
+          <div id="thDate" contenteditable="false" class="col-span-2 theme-primary-bg text-white font-bold dynamic-th text-center dynamic-pill shadow-sm">
+            วันที่
+          </div>
+          <div id="thSlot" contenteditable="false" class="col-span-3 theme-primary-bg text-white font-bold dynamic-th text-center dynamic-pill shadow-sm">
+            ช่วงเวลา
+          </div>
+          <div class="col-span-4 flex flex-col items-center">
+            <div class="flex items-center gap-1.5 mb-1.5">
+              <span class="w-6 h-6 rounded-full bg-[#1877F2] text-white flex items-center justify-center font-bold text-sm shadow-sm">f</span>
+              <span id="lblGroupLeft" class="text-xs font-bold">Facebook</span>
+            </div>
+            <div class="grid grid-cols-2 gap-2 w-full">
+              <div id="headerLogoFbMain" class="bg-slate-950 text-white text-[11px] font-bold py-2 px-2 dynamic-pill flex items-center justify-center gap-1.5 shadow-sm min-h-[34px]">
+                <span class="w-2.5 h-2.5 rounded-full bg-orange-500 inline-block"></span>
+                <span>Thai PBS</span>
+              </div>
+              <div id="headerLogoFbNews" class="bg-slate-950 text-white text-[11px] font-bold py-2 px-2 dynamic-pill flex items-center justify-center gap-1 shadow-sm min-h-[34px]">
+                <span>Thai PBS</span>
+                <span class="bg-white text-slate-950 px-1 rounded text-[9px] font-extrabold">NEWS</span>
+              </div>
+            </div>
+          </div>
+          <div class="col-span-1 flex flex-col items-center">
+            <div class="flex items-center gap-1 mb-1.5">
+              <span class="w-6 h-5 rounded bg-[#FF0000] text-white flex items-center justify-center text-[10px] shadow-sm">▶</span>
+            </div>
+            <div id="headerLogoYtMain" class="w-full bg-slate-950 text-white text-[10px] font-bold py-2 px-1 dynamic-pill flex items-center justify-center gap-1 shadow-sm min-h-[34px]">
+              <span class="w-2 h-2 rounded-full bg-orange-500 inline-block"></span>
+              <span>Thai PBS</span>
+            </div>
+          </div>
+          <div id="thTotal" contenteditable="false" class="col-span-2 theme-primary-bg text-white font-bold dynamic-th text-center dynamic-pill shadow-sm leading-tight">
+            Total View แต่ละช่วง
+          </div>
+        </div>
+
+        <!-- Dynamic Data Rows -->
+        <div id="posterTableBody" class="space-y-3"></div>
+
+        <!-- Summary Bottom Rows -->
+        <div id="secSummaryRows" class="pt-3 space-y-2">
+          <div class="grid grid-cols-12 gap-2.5 items-center px-1">
+            <div id="lblRowTotal" contenteditable="false" class="col-span-5 theme-dark-bg text-white font-bold dynamic-td text-center dynamic-pill shadow-sm">
+              Total View
+            </div>
+            <div id="sumFbMain" class="col-span-2 dynamic-card font-extrabold dynamic-td text-center dynamic-pill pill-shadow border border-slate-200/80">135,692</div>
+            <div id="sumFbNews" class="col-span-2 dynamic-card font-extrabold dynamic-td text-center dynamic-pill pill-shadow border border-slate-200/80">150,369</div>
+            <div id="sumYtMain" class="col-span-1 dynamic-card font-extrabold dynamic-td text-center dynamic-pill pill-shadow border border-slate-200/80">66,687</div>
+            <div id="sumGrandTotal" class="col-span-2 theme-primary-bg text-white font-extrabold dynamic-td text-center dynamic-pill shadow-sm">352,748</div>
+          </div>
+
+          <div class="grid grid-cols-12 gap-2.5 items-center px-1">
+            <div id="lblRowAvg" contenteditable="false" class="col-span-5 theme-dark-bg text-white font-bold dynamic-td text-center dynamic-pill shadow-sm">
+              AVG. แต่ละช่วง
+            </div>
+            <div id="avgFbMain" class="col-span-2 dynamic-card font-bold dynamic-td text-center dynamic-pill pill-shadow border border-slate-200/80">10,438</div>
+            <div id="avgFbNews" class="col-span-2 dynamic-card font-bold dynamic-td text-center dynamic-pill pill-shadow border border-slate-200/80">12,531</div>
+            <div id="avgYtMain" class="col-span-1 dynamic-card font-bold dynamic-td text-center dynamic-pill pill-shadow border border-slate-200/80">5,557</div>
+            <div id="avgSlotTotal" class="col-span-2 bg-slate-200/90 text-slate-900 font-bold dynamic-td text-center dynamic-pill">27,134</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Chart View -->
+    <section id="chartView" class="hidden space-y-4">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="dynamic-card p-5 shadow-sm border border-slate-200/80 flex flex-col justify-between">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="font-bold text-sm">สัดส่วนยอดผู้ชมรวมแยกตามช่องทาง (%)</h3>
+            <span class="text-[11px] opacity-70 bg-slate-100 text-slate-700 px-2.5 py-0.5 rounded-full">Platform Share</span>
+          </div>
+          <div class="h-64 flex items-center justify-center">
+            <canvas id="pieChart"></canvas>
+          </div>
+        </div>
+
+        <div class="dynamic-card p-5 shadow-sm border border-slate-200/80 flex flex-col justify-between">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="font-bold text-sm">เปรียบเทียบช่วงเวลายอดนิยม (เฉลี่ยต่อช่วง)</h3>
+            <span id="topSlotBadge" class="text-[11px] font-semibold text-amber-800 bg-amber-100 px-2.5 py-0.5 rounded-full">ช่วงยอดนิยม</span>
+          </div>
+          <div class="h-64">
+            <canvas id="slotAvgChart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <div class="dynamic-card p-5 shadow-sm border border-slate-200/80">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="font-bold text-sm">รายละเอียดยอดผู้ชมรายวันและรายช่วงเวลา (แยกช่องทาง)</h3>
+        </div>
+        <div class="h-72">
+          <canvas id="barChart"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- Key Takeaway Box -->
+    <section id="secTakeaway" class="theme-takeaway-bg text-white p-6 md:p-7 shadow-md relative overflow-hidden">
+      <div class="flex flex-col md:flex-row items-center justify-between gap-6">
+        <div class="flex-1">
+          <div class="flex items-center gap-3 mb-3">
+            <h2 id="lblTakeawayTitle" contenteditable="false" class="text-xl font-extrabold tracking-wide text-white">Key Takeaway</h2>
+          </div>
+          <ul id="keyTakeawayList" contenteditable="false" class="dynamic-takeaway-text space-y-2 text-slate-100 list-disc pl-5 leading-relaxed">
+            <li><strong>Facebook ครองยอดผู้ชมสูงสุด:</strong> โดย Thai PBS News ทำค่าเฉลี่ยสูงสุดที่ 12,531 / ช่วง (ยอดรวมสูงสุด 150,369)</li>
+            <li><strong>Peak Time:</strong> ช่วงเวลา 15:00 - 20:00 น. (7 - 9 ธ.ค.) มีผู้ชมหนาแน่นที่สุด พีคสูงสุด 40,833 (วันที่ 7 ธ.ค. ทาง FB Thai PBS News)</li>
+            <li><strong>Trend ภาพรวม:</strong> ยอดรับชมพุ่งสูงต่อเนื่องใน 3 วันแรกของการอภิปราย (7 - 9 ธ.ค.) ก่อนปรับตัวลดลงในวันลงมติ (11 ธ.ค.)</li>
+          </ul>
+        </div>
+        <div id="mascotContainer" class="hidden shrink-0">
+          <img id="mascotPreview" src="" alt="รูปประกอบ" class="h-36 md:h-44 w-auto object-contain rounded-2xl bg-white/10 p-1.5 shadow-lg" />
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ปุ่มเข้าสู่โหมดผู้สร้าง (มุมซ้ายล่าง) -->
+  <button id="adminLockBtn" onclick="unlockAdmin()" title="สำหรับผู้สร้างเว็บ"
+    class="fixed bottom-4 left-4 bg-slate-900/75 hover:bg-slate-900 text-white text-[11px] px-3 py-1.5 rounded-full shadow-md backdrop-blur-sm transition z-40">
+    🔒 ผู้สร้าง
+  </button>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 right-5 bg-slate-900 text-white text-xs font-medium px-4 py-3 rounded-xl shadow-lg opacity-0 pointer-events-none transition-opacity duration-300 z-50">
+    ดำเนินการเรียบร้อย
+  </div>
+
+  <script>
+    // วาง Web app URL จาก Google Apps Script ที่นี่ (ถ้ายังไม่เชื่อม Cloud ระบบจะจำค่าในเครื่องอัตโนมัติ)
+    const API_URL = 'YOUR_GOOGLE_APPS_SCRIPT_WEB_APP_URL';
+    const LOCAL_BACKUP_KEY = 'thai_pbs_full_studio_v1';
+
+    const DEFAULT_CONFIG = {
+      // สีและฟอนต์
+      fontFamily: "'Prompt', sans-serif",
+      bgPage: '#E9EEF5',
+      bgCard: '#FFFFFF',
+      primary: '#2563EB',
+      dark: '#0F172A',
+      textColor: '#0F172A',
+
+      // ขนาดตัวอักษรและบล็อก
+      sizeTitle: 42,
+      sizeSubtitle: 16,
+      sizeKpi: 26,
+      sizeTableHeader: 13,
+      sizeTableNum: 14,
+      sizeTakeaway: 15,
+      containerMaxW: 1024,
+      rowPadY: 10,
+      cardRadius: 16,
+      pillRadius: 50,
+
+      // รูปภาพ
+      heroBg: '',
+      mascotImg: '',
+      logoMain: '',
+      logoNews: '',
+
+      // ชื่อช่องทาง
+      groupLeft: 'Facebook',
+      ch1: 'FB Thai PBS',
+      ch2: 'FB Thai PBS News',
+      ch3: 'YT Thai PBS',
+
+      // การเปิด/ปิดบล็อก
+      showHero: true,
+      showKpi: true,
+      showFilter: true,
+      showSummaryRows: true,
+      showTakeaway: true
+    };
+
+    const DEFAULT_DATA = [
+      { id: 1, date: '7 ธ.ค. 69', slot: 'ช่วงที่ 1 (8:00 - 15:00 น.)', fbMain: 7746, fbNews: 4734, ytMain: 7305 },
+      { id: 2, date: '7 ธ.ค. 69', slot: 'ช่วงที่ 2 (15:00 - 20:00 น.)', fbMain: 12960, fbNews: 40833, ytMain: 0 },
+      { id: 3, date: '7 ธ.ค. 69', slot: 'ช่วงที่ 3 (หลังจบข่าวในราชสำนัก - 24:00 น.)', fbMain: 13397, fbNews: 13230, ytMain: 5378 },
+      { id: 4, date: '8 ธ.ค. 69', slot: 'ช่วงที่ 1 (8:00 - 15:00 น.)', fbMain: 10076, fbNews: 15200, ytMain: 3652 },
+      { id: 5, date: '8 ธ.ค. 69', slot: 'ช่วงที่ 2 (15:00 - 20:00 น.)', fbMain: 22623, fbNews: 16022, ytMain: 5066 },
+      { id: 6, date: '8 ธ.ค. 69', slot: 'ช่วงที่ 3 (หลังจบข่าวในราชสำนัก - 24:00 น.)', fbMain: 12826, fbNews: 7558, ytMain: 10678 },
+      { id: 7, date: '9 ธ.ค. 69', slot: 'ช่วงที่ 1 (8:00 - 15:00 น.)', fbMain: 3743, fbNews: 3715, ytMain: 5712 },
+      { id: 8, date: '9 ธ.ค. 69', slot: 'ช่วงที่ 2 (15:00 - 20:00 น.)', fbMain: 24898, fbNews: 17570, ytMain: 7863 },
+      { id: 9, date: '9 ธ.ค. 69', slot: 'ช่วงที่ 3 (หลังจบข่าวในราชสำนัก - 24:00 น.)', fbMain: 5535, fbNews: 7918, ytMain: 7863 },
+      { id: 10, date: '10 ธ.ค. 69', slot: 'ช่วงที่ 1 (8:00 - 15:00 น.)', fbMain: 14571, fbNews: 14505, ytMain: 3196 },
+      { id: 11, date: '10 ธ.ค. 69', slot: 'ช่วงที่ 2 (15:00 - 20:00 น.)', fbMain: 2642, fbNews: 0, ytMain: 4525 },
+      { id: 12, date: '10 ธ.ค. 69', slot: 'ช่วงที่ 3 (หลังจบข่าวในราชสำนัก - 24:00 น.)', fbMain: 2208, fbNews: 7998, ytMain: 2784 },
+      { id: 13, date: '11 ธ.ค. 69', slot: 'วันลงมติ (10:00 น. - จบการลงมติ)', fbMain: 2467, fbNews: 1086, ytMain: 2656 }
+    ];
+
+    const EDITABLE_TEXT_IDS = [
+      'badgeLive', 'pageTitle', 'pageSubtitle', 'lblKpiTotal', 'lblKpiPeak',
+      'thDate', 'thSlot', 'thTotal', 'lblRowTotal', 'lblRowAvg',
+      'lblTakeawayTitle', 'keyTakeawayList'
+    ];
+
+    let statsData = structuredClone(DEFAULT_DATA);
+    let config = { ...DEFAULT_CONFIG };
+    let selectedDate = 'ALL';
+    let isEditMode = false;
+    let isAdmin = false;
+    let adminPassword = '';
+    let barChartInstance = null;
+    let pieChartInstance = null;
+    let slotAvgChartInstance = null;
+
+    async function init() {
+      // โหลดข้อมูลสำรองจากเครื่องก่อน (ถ้ามี)
+      const localRaw = localStorage.getItem(LOCAL_BACKUP_KEY);
+      if (localRaw) {
+        try {
+          applyFullPayload(JSON.parse(localRaw));
+        } catch (e) {}
+      }
+
+      applyConfigToDOM();
+      renderAll();
+
+      const savedPass = sessionStorage.getItem('admin_pass');
+      if (savedPass) {
+        adminPassword = savedPass;
+        setAdminMode(true);
+      }
+
+      await loadFromCloud();
+    }
+
+    function applyFullPayload(data) {
+      if (!data) return;
+      if (data.statsData) statsData = data.statsData;
+      if (data.config) config = { ...DEFAULT_CONFIG, ...data.config };
+      if (data.texts) {
+        Object.entries(data.texts).forEach(([id, html]) => {
+          const el = document.getElementById(id);
+          if (el) el.innerHTML = html;
+        });
+      }
+    }
+
+    function buildPayload() {
+      const texts = {};
+      EDITABLE_TEXT_IDS.forEach(id => {
+        const el = document.getElementById(id);
+        if (el) texts[id] = el.innerHTML;
+      });
+      return { statsData, config, texts };
+    }
+
+    function saveLocalBackup() {
+      try {
+        localStorage.setItem(LOCAL_BACKUP_KEY, JSON.stringify(buildPayload()));
+      } catch (e) {}
+    }
+
+    async function loadFromCloud() {
+      if (!API_URL || API_URL === 'YOUR_GOOGLE_APPS_SCRIPT_WEB_APP_URL') return;
+      const banner = document.getElementById('syncBanner');
+      banner.classList.remove('hidden');
+      try {
+        const res = await fetch(API_URL);
+        const data = await res.json();
+        if (data && !data.empty) {
+          applyFullPayload(data);
+          applyConfigToDOM();
+          renderAll();
+        }
+      } catch (err) {
+        console.error(err);
+      } finally {
+        banner.classList.add('hidden');
+      }
+    }
+
+    async function saveToCloud() {
+      saveLocalBackup();
+      if (!API_URL || API_URL === 'YOUR_GOOGLE_APPS_SCRIPT_WEB_APP_URL') {
+        showToast('บันทึกการตั้งค่าลงเครื่องแล้ว (หากต้องการอัปเดตทุกคน ให้ใส่ API_URL ของ Google Sheets)');
+        return;
+      }
+
+      const btn = document.getElementById('btnSaveCloud');
+      const oldText = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = '<span>กำลังบันทึก...</span>';
+
+      try {
+        const res = await fetch(API_URL, {
+          method: 'POST',
+          body: JSON.stringify({ password: adminPassword, payload: buildPayload() })
+        });
+        const result = await res.json();
+        if (result.status === 'success') {
+          showToast('บันทึกทุกการเปลี่ยนแปลงขึ้น Google Sheets สำเร็จ!');
+        } else {
+          showToast(result.message || 'รหัสผ่านไม่ถูกต้อง');
+          logoutAdmin();
+        }
+      } catch (err) {
+        showToast('เชื่อมต่อ Google Sheets ไม่สำเร็จ');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = oldText;
+      }
+    }
+
+    function downloadStandaloneHTML() {
+      // ปิดโหมด Admin ชั่วคราวก่อนส่งออกไฟล์
+      const wasAdmin = isAdmin;
+      if (wasAdmin) setAdminMode(false);
+      if (isEditMode) toggleEditMode();
+
+      const cloneDoc = document.documentElement.cloneNode(true);
+      // ฝังค่า config และ statsData ล่าสุดลงในสคริปต์ของไฟล์ใหม่
+      const scriptTags = cloneDoc.querySelectorAll('script');
+      const lastScript = scriptTags[scriptTags.length - 1];
+      let code = lastScript.textContent;
+      code = code.replace(/const DEFAULT_CONFIG = \{[\s\S]*?\};/, `const DEFAULT_CONFIG = ${JSON.stringify(config, null, 2)};`);
+      code = code.replace(/const DEFAULT_DATA = \[[\s\S]*?\];/, `const DEFAULT_DATA = ${JSON.stringify(statsData, null, 2)};`);
+      lastScript.textContent = code;
+
+      const htmlString = '<!DOCTYPE html>\n' + cloneDoc.outerHTML;
+      const blob = new Blob([htmlString], { type: 'text/html;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'index.html';
+      a.click();
+      URL.revokeObjectURL(url);
+
+      if (wasAdmin) setAdminMode(true);
+      showToast('ส่งออกไฟล์ index.html ฉบับอัปเดตเรียบร้อย');
+    }
+
+    function unlockAdmin() {
+      const pass = prompt('กรุณากรอกรหัสผ่านผู้สร้าง:');
+      if (!pass) return;
+      adminPassword = pass;
+      sessionStorage.setItem('admin_pass', pass);
+      setAdminMode(true);
+      showToast('เข้าสู่โหมดผู้สร้างแล้ว สามารถแก้ไขได้ทุกจุด');
+    }
+
+    function logoutAdmin() {
+      adminPassword = '';
+      sessionStorage.removeItem('admin_pass');
+      if (isEditMode) toggleEditMode();
+      setAdminMode(false);
+    }
+
+    function setAdminMode(active) {
+      isAdmin = active;
+      document.getElementById('adminToolbar').classList.toggle('hidden', !active);
+      document.getElementById('adminLockBtn').classList.toggle('hidden', active);
+      document.body.classList.toggle('admin-editable-active', active);
+
+      EDITABLE_TEXT_IDS.forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.contentEditable = active ? 'true' : 'false';
+      });
+    }
+
+    function switchAdminTab(tabId) {
+      document.querySelectorAll('.admin-tab-content').forEach(el => el.classList.add('hidden'));
+      document.getElementById(tabId).classList.remove('hidden');
+
+      document.querySelectorAll('.admin-tab-btn').forEach(btn => {
+        btn.className = 'admin-tab-btn text-slate-600 hover:text-slate-900 px-3 py-1.5 rounded-lg text-xs font-semibold';
+      });
+      const activeBtnMap = {
+        tabData: 'btnTabData',
+        tabColors: 'btnTabColors',
+        tabSize: 'btnTabSize',
+        tabMedia: 'btnTabMedia',
+        tabLayout: 'btnTabLayout'
+      };
+      const activeBtn = document.getElementById(activeBtnMap[tabId]);
+      if (activeBtn) activeBtn.className = 'admin-tab-btn bg-white text-blue-700 shadow-sm px-3 py-1.5 rounded-lg text-xs font-bold';
+    }
+
+    function applyConfigToDOM() {
+      const root = document.documentElement.style;
+      root.setProperty('--font-family', config.fontFamily);
+      root.setProperty('--bg-page', config.bgPage);
+      root.setProperty('--bg-card', config.bgCard);
+      root.setProperty('--color-primary', config.primary);
+      root.setProperty('--color-dark', config.dark);
+      root.setProperty('--color-text', config.textColor);
+
+      root.setProperty('--size-title', config.sizeTitle + 'px');
+      root.setProperty('--size-subtitle', config.sizeSubtitle + 'px');
+      root.setProperty('--size-kpi', config.sizeKpi + 'px');
+      root.setProperty('--size-table-num', config.sizeTableNum + 'px');
+      root.setProperty('--size-takeaway', config.sizeTakeaway + 'px');
+      root.setProperty('--container-max-w', config.containerMaxW + 'px');
+      root.setProperty('--row-pad-y', config.rowPadY + 'px');
+      root.setProperty('--card-radius', config.cardRadius + 'px');
+      root.setProperty('--pill-radius', (config.pillRadius >= 50 ? 9999 : config.pillRadius) + 'px');
+
+      // ซิงค์ค่ากลับไปที่ Input Controls
+      document.getElementById('selectFont').value = config.fontFamily;
+      document.getElementById('pickerBgPage').value = config.bgPage;
+      document.getElementById('pickerBgCard').value = config.bgCard;
+      document.getElementById('pickerPrimary').value = config.primary;
+      document.getElementById('pickerDark').value = config.dark;
+      document.getElementById('pickerText').value = config.textColor;
+
+      document.getElementById('rangeSizeTitle').value = config.sizeTitle;
+      document.getElementById('valSizeTitle').textContent = config.sizeTitle + 'px';
+      document.getElementById('rangeSizeSubtitle').value = config.sizeSubtitle;
+      document.getElementById('valSizeSubtitle').textContent = config.sizeSubtitle + 'px';
+      document.getElementById('rangeSizeKpi').value = config.sizeKpi;
+      document.getElementById('valSizeKpi').textContent = config.sizeKpi + 'px';
+      document.getElementById('rangeSizeTable').value = config.sizeTableNum;
+      document.getElementById('valSizeTable').textContent = config.sizeTableNum + 'px';
+      document.getElementById('rangeSizeTakeaway').value = config.sizeTakeaway;
+      document.getElementById('valSizeTakeaway').textContent = config.sizeTakeaway + 'px';
+      document.getElementById('rangeContainerW').value = config.containerMaxW;
+      document.getElementById('valContainerW').textContent = config.containerMaxW + 'px';
+      document.getElementById('rangeRowPad').value = config.rowPadY;
+      document.getElementById('valRowPad').textContent = config.rowPadY + 'px';
+      document.getElementById('rangeCardRadius').value = config.cardRadius;
+      document.getElementById('valCardRadius').textContent = config.cardRadius + 'px';
+      document.getElementById('rangePillRadius').value = config.pillRadius;
+      document.getElementById('valPillRadius').textContent = config.pillRadius >= 50 ? 'มนสุด' : config.pillRadius + 'px';
+
+      // ชื่อช่องทาง
+      document.getElementById('inpGroupLeft').value = config.groupLeft;
+      document.getElementById('inpCh1').value = config.ch1;
+      document.getElementById('inpCh2').value = config.ch2;
+      document.getElementById('inpCh3').value = config.ch3;
+      document.getElementById('lblGroupLeft').textContent = config.groupLeft;
+      document.getElementById('lblKpiCh1').textContent = config.ch1;
+      document.getElementById('lblKpiCh2').textContent = config.ch2;
+      document.getElementById('lblKpiCh3').textContent = config.ch3;
+
+      // รูปภาพและโลโก้
+      document.getElementById('urlHeroBg').value = config.heroBg || '';
+      document.getElementById('urlMascotImg').value = config.mascotImg || '';
+      document.getElementById('urlLogoMain').value = config.logoMain || '';
+      document.getElementById('urlLogoNews').value = config.logoNews || '';
+
+      const hero = document.getElementById('secHero');
+      const overlay = document.getElementById('heroOverlay');
+      if (config.heroBg) {
+        hero.style.backgroundImage = `url(${config.heroBg})`;
+        hero.classList.remove('parliament-default-pattern');
+        overlay.classList.remove('hidden');
+      } else {
+        hero.style.backgroundImage = '';
+        hero.classList.add('parliament-default-pattern');
+        overlay.classList.add('hidden');
+      }
+
+      const mascotBox = document.getElementById('mascotContainer');
+      const mascotImg = document.getElementById('mascotPreview');
+      if (config.mascotImg) {
+        mascotImg.src = config.mascotImg;
+        mascotBox.classList.remove('hidden');
+      } else {
+        mascotBox.classList.add('hidden');
+      }
+
+      const fbMainEl = document.getElementById('headerLogoFbMain');
+      const ytMainEl = document.getElementById('headerLogoYtMain');
+      if (config.logoMain) {
+        fbMainEl.innerHTML = `<img src="${config.logoMain}" class="h-5 w-auto object-contain" alt="Logo 1" />`;
+        ytMainEl.innerHTML = `<img src="${config.logoMain}" class="h-4 w-auto object-contain" alt="Logo 3" />`;
+      } else {
+        fbMainEl.innerHTML = `<span class="w-2.5 h-2.5 rounded-full bg-orange-500 inline-block"></span><span>${config.ch1.replace('FB ', '')}</span>`;
+        ytMainEl.innerHTML = `<span class="w-2 h-2 rounded-full bg-orange-500 inline-block"></span><span>${config.ch3.replace('YT ', '')}</span>`;
+      }
+
+      const fbNewsEl = document.getElementById('headerLogoFbNews');
+      if (config.logoNews) {
+        fbNewsEl.innerHTML = `<img src="${config.logoNews}" class="h-5 w-auto object-contain" alt="Logo 2" />`;
+      } else {
+        fbNewsEl.innerHTML = `<span>${config.ch2.replace('FB ', '')}</span>`;
+      }
+
+      // การเปิด/ปิดบล็อก
+      document.getElementById('chkSecHero').checked = config.showHero;
+      document.getElementById('secHero').classList.toggle('hidden', !config.showHero);
+
+      document.getElementById('chkSecKpi').checked = config.showKpi;
+      document.getElementById('secKpi').classList.toggle('hidden', !config.showKpi);
+
+      document.getElementById('chkSecFilter').checked = config.showFilter;
+      document.getElementById('secFilter').classList.toggle('hidden', !config.showFilter);
+
+      document.getElementById('chkSecSummaryRows').checked = config.showSummaryRows;
+      document.getElementById('secSummaryRows').classList.toggle('hidden', !config.showSummaryRows);
+
+      document.getElementById('chkSecTakeaway').checked = config.showTakeaway;
+      document.getElementById('secTakeaway').classList.toggle('hidden', !config.showTakeaway);
+    }
+
+    function applyPresetTheme(bgPage, bgCard, primary, dark, textColor) {
+      config.bgPage = bgPage;
+      config.bgCard = bgCard;
+      config.primary = primary;
+      config.dark = dark;
+      config.textColor = textColor;
+      applyConfigToDOM();
+      renderCharts();
+      saveLocalBackup();
+    }
+
+    function updateStyleProp(prop, val) {
+      config[prop] = val;
+      applyConfigToDOM();
+      renderCharts();
+      saveLocalBackup();
+    }
+
+    function updateSizeProp(prop, val, unit, labelId) {
+      config[prop] = Number(val);
+      document.getElementById(labelId).textContent = (prop === 'pillRadius' && Number(val) >= 50) ? 'มนสุด' : val + unit;
+      applyConfigToDOM();
+      saveLocalBackup();
+    }
+
+    function updateLabel(prop, val) {
+      config[prop] = val.trim() || DEFAULT_CONFIG[prop];
+      applyConfigToDOM();
+      renderAll();
+      saveLocalBackup();
+    }
+
+    function toggleSectionVis(prop, checked) {
+      config[prop] = checked;
+      applyConfigToDOM();
+      saveLocalBackup();
+    }
+
+    function updateImageUrl(key, url) {
+      config[key] = url.trim();
+      applyConfigToDOM();
+      saveLocalBackup();
+    }
+
+    function handleFileImage(event, targetKey) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        config[targetKey] = e.target.result;
+        applyConfigToDOM();
+        saveLocalBackup();
+        showToast('อัปโหลดรูปภาพเรียบร้อย');
+      };
+      reader.readAsDataURL(file);
+      event.target.value = '';
+    }
+
+    function clearImagesOnly() {
+      config.heroBg = '';
+      config.mascotImg = '';
+      config.logoMain = '';
+      config.logoNews = '';
+      applyConfigToDOM();
+      saveLocalBackup();
+    }
+
+    function formatNum(num) {
+      if (!num || num === 0) return '-';
+      return Number(num).toLocaleString('en-US');
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      toast.textContent = msg;
+      toast.classList.remove('opacity-0');
+      setTimeout(() => toast.classList.add('opacity-0'), 3000);
+    }
+
+    function getFilteredData() {
+      if (selectedDate === 'ALL') return statsData;
+      return statsData.filter(item => item.date === selectedDate);
+    }
+
+    function renderAll() {
+      renderDayFilters();
+      renderTableAndKPIs();
+      renderCharts();
+    }
+
+    function renderDayFilters() {
+      const container = document.getElementById('dayFilterContainer');
+      const uniqueDates = [...new Set(statsData.map(d => d.date))];
+      if (selectedDate !== 'ALL' && !uniqueDates.includes(selectedDate)) selectedDate = 'ALL';
+
+      let html = `
+        <button onclick="setDateFilter('ALL')" 
+          class="px-3.5 py-1.5 rounded-full text-xs font-semibold transition ${selectedDate === 'ALL' ? 'theme-dark-bg text-white shadow-sm' : 'dynamic-card hover:opacity-90 border border-slate-200'}">
+          ทั้งหมด (${uniqueDates.length} วัน)
+        </button>
+      `;
+
+      uniqueDates.forEach(date => {
+        const active = selectedDate === date;
+        html += `
+          <button onclick="setDateFilter('${date}')" 
+            class="px-3.5 py-1.5 rounded-full text-xs font-semibold transition ${active ? 'theme-primary-bg text-white shadow-sm' : 'dynamic-card hover:opacity-90 border border-slate-200'}">
+            ${date}
+          </button>
+        `;
+      });
+
+      container.innerHTML = html;
+    }
+
+    function setDateFilter(date) {
+      selectedDate = date;
+      renderAll();
+    }
+
+    function renderTableAndKPIs() {
+      const filtered = getFilteredData();
+      const tbody = document.getElementById('posterTableBody');
+
+      let sumFbMain = 0, sumFbNews = 0, sumYtMain = 0;
+      let countFbMain = 0, countFbNews = 0, countYtMain = 0;
+      let peakVal = 0, peakInfo = '-';
+
+      filtered.forEach(row => {
+        const fbM = Number(row.fbMain) || 0;
+        const fbN = Number(row.fbNews) || 0;
+        const ytM = Number(row.ytMain) || 0;
+
+        sumFbMain += fbM; sumFbNews += fbN; sumYtMain += ytM;
+        if (fbM > 0) countFbMain++;
+        if (fbN > 0) countFbNews++;
+        if (ytM > 0) countYtMain++;
+
+        if (fbM > peakVal) { peakVal = fbM; peakInfo = `${row.date} | ${config.ch1}`; }
+        if (fbN > peakVal) { peakVal = fbN; peakInfo = `${row.date} | ${config.ch2}`; }
+        if (ytM > peakVal) { peakVal = ytM; peakInfo = `${row.date} | ${config.ch3}`; }
+      });
+
+      const grandTotal = sumFbMain + sumFbNews + sumYtMain;
+      const avgFbMain = countFbMain ? Math.round(sumFbMain / countFbMain) : 0;
+      const avgFbNews = countFbNews ? Math.round(sumFbNews / countFbNews) : 0;
+      const avgYtMain = countYtMain ? Math.round(sumYtMain / countYtMain) : 0;
+      const avgSlot = filtered.length ? Math.round(grandTotal / filtered.length) : 0;
+
+      document.getElementById('kpiGrandTotal').textContent = grandTotal.toLocaleString('en-US');
+      document.getElementById('kpiFilterBadge').textContent = selectedDate === 'ALL' ? 'รวมทุกวันในตาราง' : `เฉพาะวันที่ ${selectedDate}`;
+      document.getElementById('kpiFbMain').textContent = sumFbMain.toLocaleString('en-US');
+      document.getElementById('kpiFbMainAvg').textContent = `AVG: ${avgFbMain.toLocaleString('en-US')} / ช่วง`;
+      document.getElementById('kpiFbNews').textContent = sumFbNews.toLocaleString('en-US');
+      document.getElementById('kpiFbNewsAvg').textContent = `AVG: ${avgFbNews.toLocaleString('en-US')} / ช่วง`;
+      document.getElementById('kpiYtMain').textContent = sumYtMain.toLocaleString('en-US');
+      document.getElementById('kpiYtMainAvg').textContent = `AVG: ${avgYtMain.toLocaleString('en-US')} / ช่วง`;
+      document.getElementById('kpiPeakVal').textContent = peakVal.toLocaleString('en-US');
+      document.getElementById('kpiPeakInfo').textContent = peakInfo;
+
+      document.getElementById('sumFbMain').textContent = sumFbMain.toLocaleString('en-US');
+      document.getElementById('sumFbNews').textContent = sumFbNews.toLocaleString('en-US');
+      document.getElementById('sumYtMain').textContent = sumYtMain.toLocaleString('en-US');
+      document.getElementById('sumGrandTotal').textContent = grandTotal.toLocaleString('en-US');
+
+      document.getElementById('avgFbMain').textContent = avgFbMain.toLocaleString('en-US');
+      document.getElementById('avgFbNews').textContent = avgFbNews.toLocaleString('en-US');
+      document.getElementById('avgYtMain').textContent = avgYtMain.toLocaleString('en-US');
+      document.getElementById('avgSlotTotal').textContent = avgSlot.toLocaleString('en-US');
+
+      const grouped = [];
+      filtered.forEach(item => {
+        let group = grouped.find(g => g.date === item.date);
+        if (!group) {
+          group = { date: item.date, rows: [] };
+          grouped.push(group);
+        }
+        group.rows.push(item);
+      });
+
+      let tableHTML = '';
+      grouped.forEach(group => {
+        tableHTML += `<div class="bg-white/45 dynamic-card p-2 grid grid-cols-12 gap-2.5 items-center border border-slate-200/60">`;
+        tableHTML += `
+          <div class="col-span-2 flex items-center justify-center h-full">
+            <div class="w-full theme-dark-bg text-white font-bold dynamic-td text-center dynamic-pill px-2 shadow-sm">${group.date}</div>
+          </div>
+        `;
+        tableHTML += `<div class="col-span-10 space-y-2">`;
+        group.rows.forEach(r => {
+          const rowTotal = (Number(r.fbMain) || 0) + (Number(r.fbNews) || 0) + (Number(r.ytMain) || 0);
+          const isFbMainPeak = Number(r.fbMain) === peakVal && peakVal > 0;
+          const isFbNewsPeak = Number(r.fbNews) === peakVal && peakVal > 0;
+          const isYtMainPeak = Number(r.ytMain) === peakVal && peakVal > 0;
+
+          if (!isEditMode) {
+            tableHTML += `
+              <div class="grid grid-cols-10 gap-2 items-center">
+                <div class="col-span-3 dynamic-card font-medium text-xs text-center dynamic-pill px-2 pill-shadow">${r.slot}</div>
+                <div class="col-span-2 ${isFbMainPeak ? 'bg-amber-100 ring-2 ring-amber-400 font-extrabold text-amber-950' : 'dynamic-card font-semibold'} dynamic-td text-center dynamic-pill pill-shadow">${formatNum(r.fbMain)}</div>
+                <div class="col-span-2 ${isFbNewsPeak ? 'bg-amber-100 ring-2 ring-amber-400 font-extrabold text-amber-950' : 'dynamic-card font-semibold'} dynamic-td text-center dynamic-pill pill-shadow">${formatNum(r.fbNews)}</div>
+                <div class="col-span-1 ${isYtMainPeak ? 'bg-amber-100 ring-2 ring-amber-400 font-extrabold text-amber-950' : 'dynamic-card font-semibold'} dynamic-td text-center dynamic-pill pill-shadow">${formatNum(r.ytMain)}</div>
+                <div class="col-span-2 bg-slate-100/95 border border-slate-300/80 text-slate-900 font-bold dynamic-td text-center dynamic-pill pill-shadow">${rowTotal.toLocaleString('en-US')}</div>
+              </div>
+            `;
+          } else {
+            tableHTML += `
+              <div class="grid grid-cols-10 gap-1.5 items-center">
+                <input type="text" value="${r.slot}" onchange="updateCell(${r.id}, 'slot', this.value)" class="col-span-3 bg-white border border-blue-300 text-slate-800 text-xs text-center py-2 px-2 rounded-full" />
+                <input type="number" value="${r.fbMain}" onchange="updateCell(${r.id}, 'fbMain', this.value)" class="col-span-2 bg-white border border-blue-300 text-slate-900 font-semibold text-sm text-center py-2 rounded-full" />
+                <input type="number" value="${r.fbNews}" onchange="updateCell(${r.id}, 'fbNews', this.value)" class="col-span-2 bg-white border border-blue-300 text-slate-900 font-semibold text-sm text-center py-2 rounded-full" />
+                <input type="number" value="${r.ytMain}" onchange="updateCell(${r.id}, 'ytMain', this.value)" class="col-span-1 bg-white border border-blue-300 text-slate-900 font-semibold text-xs text-center py-2 rounded-full" />
+                <div class="col-span-2 flex items-center justify-center gap-1">
+                  <span class="text-xs font-bold">${rowTotal.toLocaleString('en-US')}</span>
+                  <button onclick="deleteRow(${r.id})" class="bg-rose-500 hover:bg-rose-600 text-white text-[10px] px-2 py-1 rounded-full">ลบ</button>
+                </div>
+              </div>
+            `;
+          }
+        });
+        tableHTML += `</div></div>`;
+      });
+
+      tbody.innerHTML = tableHTML;
+    }
+
+    function toggleEditMode() {
+      isEditMode = !isEditMode;
+      document.getElementById('editBtnText').textContent = isEditMode ? 'แก้ไขตัวเลขในตาราง: เปิดอยู่' : 'แก้ไขตัวเลขในตาราง: ปิด';
+      document.getElementById('addRowBar').classList.toggle('hidden', !isEditMode);
+      renderTableAndKPIs();
+    }
+
+    function updateCell(id, field, value) {
+      const idx = statsData.findIndex(item => item.id === id);
+      if (idx !== -1) {
+        statsData[idx][field] = field === 'slot' || field === 'date' ? value : (Number(value) || 0);
+        renderAll();
+        saveLocalBackup();
+      }
+    }
+
+    function addNewRow() {
+      const date = document.getElementById('newDate').value.trim();
+      const slot = document.getElementById('newSlot').value.trim();
+      const fbMain = Number(document.getElementById('newFbMain').value) || 0;
+      const fbNews = Number(document.getElementById('newFbNews').value) || 0;
+      const ytMain = Number(document.getElementById('newYtMain').value) || 0;
+      if (!date || !slot) { showToast('กรุณากรอกวันที่และช่วงเวลา'); return; }
+
+      statsData.push({ id: Date.now(), date, slot, fbMain, fbNews, ytMain });
+      document.getElementById('newSlot').value = '';
+      document.getElementById('newFbMain').value = '';
+      document.getElementById('newFbNews').value = '';
+      document.getElementById('newYtMain').value = '';
+      renderAll();
+      saveLocalBackup();
+    }
+
+    function deleteRow(id) {
+      statsData = statsData.filter(item => item.id !== id);
+      renderAll();
+      saveLocalBackup();
+    }
+
+    function resetAll() {
+      statsData = structuredClone(DEFAULT_DATA);
+      config = { ...DEFAULT_CONFIG };
+      selectedDate = 'ALL';
+      localStorage.removeItem(LOCAL_BACKUP_KEY);
+      applyConfigToDOM();
+      renderAll();
+      showToast('รีเซ็ตทุกอย่างกลับเป็นค่าเริ่มต้นแล้ว');
+    }
+
+    document.getElementById('fileInput').addEventListener('change', function(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(evt) {
+        try {
+          const data = new Uint8Array(evt.target.result);
+          const workbook = XLSX.read(data, { type: 'array' });
+          const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+          const rows = XLSX.utils.sheet_to_json(firstSheet);
+          if (!rows.length) { showToast('ไม่พบข้อมูลในไฟล์'); return; }
+
+          statsData = rows.map((r, index) => ({
+            id: Date.now() + index,
+            date: String(r['วันที่'] || r['Date'] || r['date'] || 'ไม่ระบุวันที่').trim(),
+            slot: String(r['ช่วงเวลา'] || r['Slot'] || r['slot'] || 'ช่วงเวลา').trim(),
+            fbMain: Number(String(r['FB_ThaiPBS'] || r['Ch1'] || 0).replace(/,/g, '')) || 0,
+            fbNews: Number(String(r['FB_ThaiPBS_News'] || r['Ch2'] || 0).replace(/,/g, '')) || 0,
+            ytMain: Number(String(r['YT_ThaiPBS'] || r['Ch3'] || 0).replace(/,/g, '')) || 0
+          }));
+
+          selectedDate = 'ALL';
+          renderAll();
+          saveLocalBackup();
+          showToast(`นำเข้า ${statsData.length} รายการเรียบร้อย`);
+        } catch (err) {
+          showToast('รูปแบบไฟล์ไม่ถูกต้อง กรุณาใช้ Template CSV');
+        }
+        e.target.value = '';
+      };
+      reader.readAsArrayBuffer(file);
+    });
+
+    function downloadTemplate() {
+      const csvContent = '\uFEFFวันที่,ช่วงเวลา,FB_ThaiPBS,FB_ThaiPBS_News,YT_ThaiPBS\n12 ธ.ค. 69,ช่วงที่ 1 (8:00 - 15:00 น.),8500,9200,4100\n';
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = 'template_live_stats.csv'; a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function exportCSV() {
+      const filtered = getFilteredData();
+      let csv = `\uFEFFวันที่,ช่วงเวลา,${config.ch1},${config.ch2},${config.ch3},Total_View\n`;
+      filtered.forEach(r => {
+        const total = (Number(r.fbMain) || 0) + (Number(r.fbNews) || 0) + (Number(r.ytMain) || 0);
+        csv += `"${r.date}","${r.slot}",${r.fbMain},${r.fbNews},${r.ytMain},${total}\n`;
+      });
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = 'สถิติชมสด.csv'; a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function copySummary() {
+      const title = document.getElementById('pageTitle').innerText.trim();
+      const grand = document.getElementById('kpiGrandTotal').innerText;
+      const fbM = document.getElementById('kpiFbMain').innerText;
+      const fbN = document.getElementById('kpiFbNews').innerText;
+      const ytM = document.getElementById('kpiYtMain').innerText;
+      const takeaways = document.getElementById('keyTakeawayList').innerText.trim();
+      const text = `${title}\n• ยอดรับชมรวมทุกช่องทาง: ${grand}\n• ${config.ch1}: ${fbM} | ${config.ch2}: ${fbN} | ${config.ch3}: ${ytM}\n\nKey Takeaway:\n${takeaways}`;
+      navigator.clipboard.writeText(text).then(() => showToast('คัดลอกสรุปข้อมูลลงคลิปบอร์ดแล้ว'));
+    }
+
+    function switchView(view) {
+      const tableEl = document.getElementById('tableView');
+      const chartEl = document.getElementById('chartView');
+      const btnTable = document.getElementById('btnViewTable');
+      const btnChart = document.getElementById('btnViewChart');
+
+      if (view === 'table') {
+        tableEl.classList.remove('hidden'); chartEl.classList.add('hidden');
+        btnTable.className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold theme-primary-bg text-white transition';
+        btnChart.className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold opacity-75 hover:opacity-100 transition';
+      } else {
+        tableEl.classList.add('hidden'); chartEl.classList.remove('hidden');
+        btnChart.className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold theme-primary-bg text-white transition';
+        btnTable.className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold opacity-75 hover:opacity-100 transition';
+        renderCharts();
+      }
+    }
+
+    function renderCharts() {
+      const filtered = getFilteredData();
+      let totalFbMain = 0, totalFbNews = 0, totalYtMain = 0;
+      filtered.forEach(r => {
+        totalFbMain += Number(r.fbMain) || 0;
+        totalFbNews += Number(r.fbNews) || 0;
+        totalYtMain += Number(r.ytMain) || 0;
+      });
+      const totalAll = totalFbMain + totalFbNews + totalYtMain || 1;
+
+      if (pieChartInstance) pieChartInstance.destroy();
+      pieChartInstance = new Chart(document.getElementById('pieChart').getContext('2d'), {
+        type: 'doughnut',
+        data: {
+          labels: [
+            `${config.ch1} (${((totalFbMain / totalAll) * 100).toFixed(1)}%)`,
+            `${config.ch2} (${((totalFbNews / totalAll) * 100).toFixed(1)}%)`,
+            `${config.ch3} (${((totalYtMain / totalAll) * 100).toFixed(1)}%)`
+          ],
+          datasets: [{
+            data: [totalFbMain, totalFbNews, totalYtMain],
+            backgroundColor: ['#F97316', config.primary, '#DC2626'],
+            borderWidth: 2, borderColor: '#FFFFFF'
+          }]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false, cutout: '58%',
+          plugins: { legend: { position: 'bottom' } }
+        }
+      });
+
+      const slotMap = {};
+      filtered.forEach(r => {
+        const key = r.slot.trim();
+        const rowSum = (Number(r.fbMain) || 0) + (Number(r.fbNews) || 0) + (Number(r.ytMain) || 0);
+        if (!slotMap[key]) slotMap[key] = { sum: 0, count: 0 };
+        slotMap[key].sum += rowSum; slotMap[key].count += 1;
+      });
+
+      const slotLabels = Object.keys(slotMap);
+      const slotAverages = slotLabels.map(k => Math.round(slotMap[k].sum / slotMap[k].count));
+      const maxSlotAvg = Math.max(...slotAverages, 0);
+      const topSlotIndex = slotAverages.indexOf(maxSlotAvg);
+
+      const badgeEl = document.getElementById('topSlotBadge');
+      badgeEl.textContent = (topSlotIndex !== -1 && maxSlotAvg > 0)
+        ? `ยอดนิยมสุด: ${slotLabels[topSlotIndex]} (เฉลี่ย ${maxSlotAvg.toLocaleString('en-US')})`
+        : 'ไม่มีข้อมูลช่วงเวลา';
+
+      if (slotAvgChartInstance) slotAvgChartInstance.destroy();
+      slotAvgChartInstance = new Chart(document.getElementById('slotAvgChart').getContext('2d'), {
+        type: 'bar',
+        data: {
+          labels: slotLabels,
+          datasets: [{
+            label: 'ค่าเฉลี่ยผู้ชมรวม / ช่วง',
+            data: slotAverages,
+            backgroundColor: slotAverages.map(v => v === maxSlotAvg && v > 0 ? '#F59E0B' : config.dark),
+            borderRadius: 8, barPercentage: 0.55
+          }]
+        },
+        options: {
+          indexAxis: 'y', responsive: true, maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: { x: { beginAtZero: true } }
+        }
+      });
+
+      const labels = filtered.map(r => `${r.date} (${r.slot.split('(')[0].trim()})`);
+      if (barChartInstance) barChartInstance.destroy();
+      barChartInstance = new Chart(document.getElementById('barChart').getContext('2d'), {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [
+            { label: config.ch1, data: filtered.map(r => Number(r.fbMain) || 0), backgroundColor: '#F97316', borderRadius: 4 },
+            { label: config.ch2, data: filtered.map(r => Number(r.fbNews) || 0), backgroundColor: config.primary, borderRadius: 4 },
+            { label: config.ch3, data: filtered.map(r => Number(r.ytMain) || 0), backgroundColor: '#DC2626', borderRadius: 4 }
+          ]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          plugins: { legend: { position: 'bottom' } },
+          scales: { y: { beginAtZero: true } }
+        }
+      });
+    }
+
+    init();
+  </script>
+</body>
+</html>
