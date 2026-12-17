@@ -455,31 +455,34 @@
           <div id="thSlot" contenteditable="false" class="col-span-3 theme-primary-bg text-white font-bold dynamic-th text-center dynamic-pill shadow-sm">
             ช่วงเวลา
           </div>
-          <div class="col-span-4 flex flex-col items-center">
-            <div class="flex items-center gap-1.5 mb-1.5">
-              <span class="w-6 h-6 rounded-full bg-[#1877F2] text-white flex items-center justify-center font-bold text-sm shadow-sm">f</span>
-              <span id="lblGroupLeft" class="text-xs font-bold">Facebook</span>
+
+          <!-- กรอบ Facebook (ครอบ 2 ช่องทาง) -->
+          <div class="col-span-4 bg-slate-50 border-[1.5px] border-slate-300 rounded-2xl p-2.5 flex flex-col items-center justify-between shadow-sm">
+            <div class="flex flex-col items-center gap-1 mb-2">
+              <span class="w-7 h-7 rounded-full bg-[#1877F2] text-white flex items-center justify-center font-bold text-base shadow-sm">f</span>
+              <span id="lblGroupLeft" class="text-xs font-bold text-slate-900">Facebook</span>
             </div>
             <div class="grid grid-cols-2 gap-2 w-full">
               <div id="headerLogoFbMain" class="bg-slate-950 text-white text-[11px] font-bold py-2 px-2 dynamic-pill flex items-center justify-center gap-1.5 shadow-sm min-h-[34px]">
-                <span class="w-2.5 h-2.5 rounded-full bg-orange-500 inline-block"></span>
-                <span>Thai PBS</span>
+                <img src="P2.jpg" class="h-6 w-auto object-contain" alt="Thai PBS" />
               </div>
               <div id="headerLogoFbNews" class="bg-slate-950 text-white text-[11px] font-bold py-2 px-2 dynamic-pill flex items-center justify-center gap-1 shadow-sm min-h-[34px]">
-                <span>Thai PBS</span>
-                <span class="bg-white text-slate-950 px-1 rounded text-[9px] font-extrabold">NEWS</span>
+                <img src="P3.png" class="h-6 w-auto object-contain" alt="Thai PBS NEWS" />
               </div>
             </div>
           </div>
-          <div class="col-span-1 flex flex-col items-center">
-            <div class="flex items-center gap-1 mb-1.5">
-              <span class="w-6 h-5 rounded bg-[#FF0000] text-white flex items-center justify-center text-[10px] shadow-sm">▶</span>
+
+          <!-- กรอบ YouTube (ครอบ 1 ช่องทาง) -->
+          <div class="col-span-1 bg-slate-50 border-[1.5px] border-slate-300 rounded-2xl p-2 flex flex-col items-center justify-between shadow-sm">
+            <div class="flex flex-col items-center gap-1 mb-2">
+              <span class="w-7 h-5 rounded bg-[#FF0000] text-white flex items-center justify-center text-[10px] shadow-sm">▶</span>
+              <span class="text-[11px] font-bold text-slate-900 leading-none">Youtube</span>
             </div>
             <div id="headerLogoYtMain" class="w-full bg-slate-950 text-white text-[10px] font-bold py-2 px-1 dynamic-pill flex items-center justify-center gap-1 shadow-sm min-h-[34px]">
-              <span class="w-2 h-2 rounded-full bg-orange-500 inline-block"></span>
-              <span>Thai PBS</span>
+              <img src="P2.jpg" class="h-5 w-auto object-contain" alt="YT Thai PBS" />
             </div>
           </div>
+
           <div id="thTotal" contenteditable="false" class="col-span-2 theme-primary-bg text-white font-bold dynamic-th text-center dynamic-pill shadow-sm leading-tight">
             Total View แต่ละช่วง
           </div>
@@ -658,7 +661,6 @@
     let slotAvgChartInstance = null;
 
     async function init() {
-      // โหลดข้อมูลสำรองจากเครื่องก่อน (ถ้ามี)
       const localRaw = localStorage.getItem(LOCAL_BACKUP_KEY);
       if (localRaw) {
         try {
@@ -757,13 +759,11 @@
     }
 
     function downloadStandaloneHTML() {
-      // ปิดโหมด Admin ชั่วคราวก่อนส่งออกไฟล์
       const wasAdmin = isAdmin;
       if (wasAdmin) setAdminMode(false);
       if (isEditMode) toggleEditMode();
 
       const cloneDoc = document.documentElement.cloneNode(true);
-      // ฝังค่า config และ statsData ล่าสุดลงในสคริปต์ของไฟล์ใหม่
       const scriptTags = cloneDoc.querySelectorAll('script');
       const lastScript = scriptTags[scriptTags.length - 1];
       let code = lastScript.textContent;
@@ -849,7 +849,6 @@
       root.setProperty('--card-radius', config.cardRadius + 'px');
       root.setProperty('--pill-radius', (config.pillRadius >= 50 ? 9999 : config.pillRadius) + 'px');
 
-      // ซิงค์ค่ากลับไปที่ Input Controls
       document.getElementById('selectFont').value = config.fontFamily;
       document.getElementById('pickerBgPage').value = config.bgPage;
       document.getElementById('pickerBgCard').value = config.bgCard;
@@ -876,7 +875,6 @@
       document.getElementById('rangePillRadius').value = config.pillRadius;
       document.getElementById('valPillRadius').textContent = config.pillRadius >= 50 ? 'มนสุด' : config.pillRadius + 'px';
 
-      // ชื่อช่องทาง
       document.getElementById('inpGroupLeft').value = config.groupLeft;
       document.getElementById('inpCh1').value = config.ch1;
       document.getElementById('inpCh2').value = config.ch2;
@@ -886,7 +884,6 @@
       document.getElementById('lblKpiCh2').textContent = config.ch2;
       document.getElementById('lblKpiCh3').textContent = config.ch3;
 
-      // รูปภาพและโลโก้
       document.getElementById('urlHeroBg').value = config.heroBg || '';
       document.getElementById('urlMascotImg').value = config.mascotImg || '';
       document.getElementById('urlLogoMain').value = config.logoMain || '';
@@ -916,8 +913,8 @@
       const fbMainEl = document.getElementById('headerLogoFbMain');
       const ytMainEl = document.getElementById('headerLogoYtMain');
       if (config.logoMain) {
-        fbMainEl.innerHTML = `<img src="${config.logoMain}" class="h-5 w-auto object-contain" alt="Logo 1" />`;
-        ytMainEl.innerHTML = `<img src="${config.logoMain}" class="h-4 w-auto object-contain" alt="Logo 3" />`;
+        fbMainEl.innerHTML = `<img src="${config.logoMain}" class="h-6 w-auto object-contain" alt="Logo 1" />`;
+        ytMainEl.innerHTML = `<img src="${config.logoMain}" class="h-5 w-auto object-contain" alt="Logo 3" />`;
       } else {
         fbMainEl.innerHTML = `<span class="w-2.5 h-2.5 rounded-full bg-orange-500 inline-block"></span><span>${config.ch1.replace('FB ', '')}</span>`;
         ytMainEl.innerHTML = `<span class="w-2 h-2 rounded-full bg-orange-500 inline-block"></span><span>${config.ch3.replace('YT ', '')}</span>`;
@@ -925,12 +922,11 @@
 
       const fbNewsEl = document.getElementById('headerLogoFbNews');
       if (config.logoNews) {
-        fbNewsEl.innerHTML = `<img src="${config.logoNews}" class="h-5 w-auto object-contain" alt="Logo 2" />`;
+        fbNewsEl.innerHTML = `<img src="${config.logoNews}" class="h-6 w-auto object-contain" alt="Logo 2" />`;
       } else {
         fbNewsEl.innerHTML = `<span>${config.ch2.replace('FB ', '')}</span>`;
       }
 
-      // การเปิด/ปิดบล็อก
       document.getElementById('chkSecHero').checked = config.showHero;
       document.getElementById('secHero').classList.toggle('hidden', !config.showHero);
 
